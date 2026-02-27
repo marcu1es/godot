@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Skill Tree</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #07080f;
+      color: #e0e8ff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 20px;
+      background: #0b0d1a;
+      border-bottom: 1px solid #1a1e3a;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #60a0ff, #c060ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+
+    .tabs { display: flex; gap: 4px; flex: 1; }
+
+    .tab-btn {
+      padding: 5px 14px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: #606880;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      transition: all 0.18s;
+      text-transform: uppercase;
+    }
+    .tab-btn:hover { color: #c0c8e0; border-color: #232848; }
+    .tab-btn.active { color: #e0e8ff; background: #141a34; border-color: #304080; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .stats-bar {
+      font-size: 11px;
+      color: #404870;
+      font-family: monospace;
+      letter-spacing: 1px;
+    }
+
+    .btn {
+      padding: 5px 14px;
+      border-radius: 5px;
+      border: 1px solid;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      transition: all 0.18s;
+    }
+    .btn-execute { background: #0d1e30; border-color: #1a5080; color: #40a0e0; }
+    .btn-execute:hover { background: #122840; border-color: #2070c0; }
+    .btn-execute.running { background: #1a3010; border-color: #305020; color: #60c040; animation: pulse-btn 1s infinite; }
+    .btn-reset { background: #1a0d12; border-color: #501828; color: #e04060; }
+    .btn-reset:hover { background: #240f1a; }
+
+    @keyframes pulse-btn {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .main { flex: 1; display: flex; overflow: hidden; }
+
+    #tree-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+    }
+    #tree-container.dragging { cursor: grabbing; }
+
+    #tree-svg { width: 100%; height: 100%; display: block; }
+
+    /* Background grid */
+    .grid-bg { pointer-events: none; }
+
+    .side-panel {
+      width: 260px;
+      background: #0b0d1a;
+      border-left: 1px solid #1a1e3a;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-section {
+      padding: 14px 16px;
+      border-bottom: 1px solid #141830;
+    }
+
+    .panel-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #303860;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    #sel-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #d0d8f8;
+      margin-bottom: 5px;
+      line-height: 1.3;
+    }
+
+    #sel-desc {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #5060a0;
+    }
+
+    #sel-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+    .mtag {
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      border: 1px solid;
+    }
+    .mtag-seq { background: #0a1028; border-color: #1a2860; color: #4060d0; }
+    .mtag-sel { background: #120a00; border-color: #482010; color: #c07030; }
+    .mtag-leaf { background: #041410; border-color: #0a3020; color: #30a060; }
+    .mtag-root { background: #140006; border-color: #480018; color: #e03060; }
+    .mtag-locked { background: #0e0e18; border-color: #282838; color: #404060; }
+    .mtag-unlocked { background: #041408; border-color: #0a3018; color: #30c060; }
+
+    #unlock-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 8px;
+      border-radius: 5px;
+      border: 1px solid;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      transition: all 0.18s;
+    }
+    #unlock-btn.can { background: #061a0e; border-color: #186030; color: #40d060; }
+    #unlock-btn.can:hover { background: #0a2418; border-color: #20a050; }
+    #unlock-btn.no { background: #0d0d18; border-color: #1e1e30; color: #303050; cursor: default; }
+
+    #exec-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      line-height: 1.65;
+      scrollbar-width: thin;
+      scrollbar-color: #1a2040 transparent;
+    }
+    #exec-log::-webkit-scrollbar { width: 4px; }
+    #exec-log::-webkit-scrollbar-thumb { background: #1a2040; }
+
+    .le { color: #303860; }
+    .le.s { color: #30a060; }
+    .le.f { color: #a03040; }
+    .le.a { color: #2080b0; }
+    .le.seq { color: #8060c0; }
+    .le.sel { color: #c08030; }
+    .le.h { color: #405080; }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: #404870;
+    }
+
+    .ldot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid;
+    }
+
+    #tooltip {
+      position: fixed;
+      background: #0d1020;
+      border: 1px solid #1e2848;
+      border-radius: 5px;
+      padding: 7px 11px;
+      font-size: 11px;
+      color: #8090c0;
+      line-height: 1.5;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s;
+      z-index: 1000;
+      max-width: 210px;
+    }
+    #tooltip.v { opacity: 1; }
+
+    /* SVG node animation */
+    @keyframes node-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .node-active { animation: node-pulse 0.6s infinite; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">◈ CLAUDE</div>
+  <div class="tabs" id="tree-tabs"></div>
+  <div class="header-right">
+    <span class="stats-bar" id="stats-bar">0 / 0 unlocked</span>
+    <button class="btn btn-execute" id="execute-btn">▶ RUN</button>
+    <button class="btn btn-reset" id="reset-btn">↺ RESET</button>
+  </div>
+</header>
+
+<div class="main">
+  <div id="tree-container">
+    <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="dot-grid" x="0" y="0" width="36" height="36" patternUnits="userSpaceOnUse">
+          <circle cx="18" cy="18" r="0.8" fill="rgba(80,90,160,0.18)"/>
+        </pattern>
+        <filter id="glow-sm">
+          <feGaussianBlur stdDeviation="3" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-md">
+          <feGaussianBlur stdDeviation="6" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-lg">
+          <feGaussianBlur stdDeviation="12" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <!-- Per-tree glow filters with color -->
+        <filter id="glow-blue" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="0 0 0 0 0.2  0 0 0 0 0.4  0 0 0 0 1  0 0 0 1 0"/>
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-amber" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 0.6  0 0 0 0 0.1  0 0 0 1 0"/>
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-purple" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="0 0 0 0 0.6  0 0 0 0 0.1  0 0 0 0 1  0 0 0 1 0"/>
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-red" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 1 0"/>
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <rect id="bg-rect" width="10000" height="10000" x="-5000" y="-5000" fill="url(#dot-grid)"/>
+      <g id="tree-root"></g>
+    </svg>
+  </div>
+
+  <div class="side-panel">
+    <div class="panel-section">
+      <div class="panel-label">Skill Details</div>
+      <div id="sel-name">No skill selected</div>
+      <div id="sel-desc">Click any node to inspect it.</div>
+      <div id="sel-meta"></div>
+      <button class="no" id="unlock-btn">Select a skill</button>
+    </div>
+    <div class="panel-section" style="flex:1;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0">
+      <div class="panel-label">Execution Log</div>
+      <div id="exec-log">
+        <div class="le h">━━━━━━━━━━━━━━━━━━━━━━</div>
+        <div class="le">Claude Skill Tree v1.0</div>
+        <div class="le">Behavior-tree execution model</div>
+        <div class="le h">━━━━━━━━━━━━━━━━━━━━━━</div>
+        <div class="le">Unlock skills, then run ▶</div>
+      </div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-label">Node Types</div>
+      <div class="legend-grid">
+        <div class="li"><div class="ldot" style="background:#182860;border-color:#3050c0"></div><span>Root — entry</span></div>
+        <div class="li"><div class="ldot" style="background:#0a1428;border-color:#1a4080"></div><span>Sequence →</span></div>
+        <div class="li"><div class="ldot" style="background:#1a0c00;border-color:#604020"></div><span>Selector ?</span></div>
+        <div class="li"><div class="ldot" style="background:#041410;border-color:#185030"></div><span>Leaf ◆</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  TREE DEFINITIONS
+// ═══════════════════════════════════════════════
+
+const NW = 148, NH = 58, HG = 52, VG = 96;
+
+const TREES = [
+  // ─── TREE 0: LANGUAGE ───────────────────────────────────────────
+  {
+    id: 'lang', name: 'Language', subtitle: 'Natural Language Processing',
+    theme: {
+      primary: '#3a7fff', secondary: '#80b8ff', accent: '#1040a0',
+      edge: '#122060', edgeLit: '#2a50c0', bg: '#020510',
+      glowFilter: 'glow-blue', nodeGlow: 'drop-shadow(0 0 10px #3060ff)'
+    },
+    root: 'lc',
+    nodes: [
+      { id:'lc',   label:'Language Core',      icon:'◈',    bt:'seq',  type:'root',
+        desc:'Master NLP pipeline. Orchestrates tokenization, grammar analysis, and translation.', children:['tok','gram','trans'] },
+      { id:'tok',  label:'Tokenization',        icon:'⟨⟩',   bt:'seq',  type:'seq',
+        desc:'Splits raw input into discrete tokens. Applies BPE subword segmentation.', children:['emb','bpe'] },
+      { id:'emb',  label:'Embedding',           icon:'≋',    bt:'leaf', type:'leaf',
+        desc:'Projects tokens into dense 4096-dim semantic vectors.', children:['ctxa'] },
+      { id:'bpe',  label:'BPE Encoding',        icon:'⊕',    bt:'leaf', type:'leaf',
+        desc:'Byte-pair encoding for efficient subword vocabulary coverage.', children:[] },
+      { id:'ctxa', label:'Context Awareness',   icon:'⊛',    bt:'sel',  type:'sel',
+        desc:'Routes to optimal context strategy based on input token count.', children:['sctx','lctx'] },
+      { id:'sctx', label:'Short Context',       icon:'◻',    bt:'leaf', type:'leaf',
+        desc:'Optimized path for inputs under 8K tokens.', children:[] },
+      { id:'lctx', label:'Long Context',        icon:'◼',    bt:'leaf', type:'leaf',
+        desc:'200K-token sliding attention window for extended documents.', children:[] },
+      { id:'gram', label:'Grammar Analysis',    icon:'∿',    bt:'seq',  type:'seq',
+        desc:'Full parse tree construction and grammatical role assignment.', children:['syn','sem'] },
+      { id:'syn',  label:'Syntax Parsing',      icon:'⊢',    bt:'leaf', type:'leaf',
+        desc:'Builds constituency and dependency parse trees.', children:[] },
+      { id:'sem',  label:'Semantic Analysis',   icon:'≡',    bt:'sel',  type:'sel',
+        desc:'Resolves coreference, semantics, and propositional content.', children:['intent','ner'] },
+      { id:'intent',label:'Intent Detection',   icon:'◎',    bt:'leaf', type:'leaf',
+        desc:'Classifies task intent: query, command, creative, conversational.', children:[] },
+      { id:'ner',  label:'Entity Recognition',  icon:'◉',    bt:'leaf', type:'leaf',
+        desc:'Identifies persons, places, organisations, and concepts.', children:[] },
+      { id:'trans',label:'Translation',         icon:'⇄',    bt:'seq',  type:'leaf',
+        desc:'Cross-lingual comprehension with 50+ language support.', children:['multi'] },
+      { id:'multi',label:'Multilingual',        icon:'⊞',    bt:'leaf', type:'leaf',
+        desc:'Dialect-aware processing with code-switching detection.', children:[] },
+    ]
+  },
+
+  // ─── TREE 1: REASONING ──────────────────────────────────────────
+  {
+    id: 'reas', name: 'Reasoning', subtitle: 'Logic & Inference Engine',
+    theme: {
+      primary: '#ffaa30', secondary: '#ffd080', accent: '#804800',
+      edge: '#3a1c00', edgeLit: '#905010', bg: '#0a0600',
+      glowFilter: 'glow-amber', nodeGlow: 'drop-shadow(0 0 10px #ffa020)'
+    },
+    root: 'rc',
+    nodes: [
+      { id:'rc',   label:'Core Reasoning',      icon:'⚙',    bt:'seq',  type:'root',
+        desc:'Master inference engine. Combines deductive, inductive, and abductive logic.', children:['ded','ind','abd'] },
+      { id:'ded',  label:'Deductive Logic',     icon:'∴',    bt:'seq',  type:'seq',
+        desc:'Derives necessary conclusions from premises with logical certainty.', children:['lch','fpf'] },
+      { id:'lch',  label:'Logic Chains',        icon:'→',    bt:'leaf', type:'leaf',
+        desc:'Modus ponens / tollens chains: A→B, B→C ⊢ A→C.', children:[] },
+      { id:'fpf',  label:'Formal Proofs',       icon:'∎',    bt:'seq',  type:'seq',
+        desc:'Constructs rigorous step-by-step mathematical proofs.', children:['math'] },
+      { id:'math', label:'Mathematics',         icon:'∑',    bt:'leaf', type:'leaf',
+        desc:'Symbolic algebra, calculus, combinatorics, and number theory.', children:[] },
+      { id:'ind',  label:'Inductive Logic',     icon:'∈',    bt:'seq',  type:'seq',
+        desc:'Generalizes from specific observations to probable rules.', children:['pat','gen'] },
+      { id:'pat',  label:'Pattern Recognition', icon:'◈',    bt:'leaf', type:'leaf',
+        desc:'Identifies recurring structures, motifs, and regularities.', children:[] },
+      { id:'gen',  label:'Generalization',      icon:'⊃',    bt:'sel',  type:'sel',
+        desc:'Selects generalization strategy: statistical or rule-based.', children:['trend','rule'] },
+      { id:'trend',label:'Trend Analysis',      icon:'↗',    bt:'leaf', type:'leaf',
+        desc:'Temporal trend extraction and directional signal detection.', children:[] },
+      { id:'rule', label:'Rule Extraction',     icon:'⊒',    bt:'leaf', type:'leaf',
+        desc:'Derives explicit logical rules from implicit training patterns.', children:[] },
+      { id:'abd',  label:'Abductive Logic',     icon:'?→',   bt:'sel',  type:'sel',
+        desc:'Selects the most plausible explanation given incomplete evidence.', children:['hyp','bex'] },
+      { id:'hyp',  label:'Hypothesis Gen',      icon:'◷',    bt:'leaf', type:'leaf',
+        desc:'Generates ranked candidate hypotheses for observed phenomena.', children:[] },
+      { id:'bex',  label:'Best Explanation',    icon:'★',    bt:'leaf', type:'leaf',
+        desc:'Applies Occam\'s razor to select the most parsimonious theory.', children:[] },
+    ]
+  },
+
+  // ─── TREE 2: TOOLS ──────────────────────────────────────────────
+  {
+    id: 'tools', name: 'Tool Use', subtitle: 'External System Integration',
+    theme: {
+      primary: '#b050ff', secondary: '#d898ff', accent: '#5010a0',
+      edge: '#280840', edgeLit: '#6020b0', bg: '#05000a',
+      glowFilter: 'glow-purple', nodeGlow: 'drop-shadow(0 0 10px #9030e0)'
+    },
+    root: 'to',
+    nodes: [
+      { id:'to',   label:'Tool Orchestrator',   icon:'⊡',    bt:'seq',  type:'root',
+        desc:'Manages tool selection, invocation sequence, and result integration.', children:['fs','web','ce','mcp'] },
+      { id:'fs',   label:'File System',         icon:'⊟',    bt:'sel',  type:'sel',
+        desc:'Routes to the correct file operation based on detected intent.', children:['fsr','fsw','fsg'] },
+      { id:'fsr',  label:'Read Files',          icon:'□',    bt:'leaf', type:'leaf',
+        desc:'Reads files with format detection, encoding, and pagination.', children:[] },
+      { id:'fsw',  label:'Write Files',         icon:'■',    bt:'leaf', type:'leaf',
+        desc:'Creates and modifies files with atomic-write guarantees.', children:[] },
+      { id:'fsg',  label:'Glob & Search',       icon:'⊕',    bt:'leaf', type:'leaf',
+        desc:'Pattern-based file discovery using glob and regex search.', children:[] },
+      { id:'web',  label:'Web Access',          icon:'⊕',    bt:'seq',  type:'seq',
+        desc:'Fetches and processes live web content for knowledge augmentation.', children:['fu','ws'] },
+      { id:'fu',   label:'Fetch URL',           icon:'↓',    bt:'leaf', type:'leaf',
+        desc:'HTTP/HTTPS content retrieval with automatic HTML-to-markdown.', children:[] },
+      { id:'ws',   label:'Web Search',          icon:'⊗',    bt:'seq',  type:'seq',
+        desc:'Issues queries to web search engines and parses result sets.', children:['rp'] },
+      { id:'rp',   label:'Result Parsing',      icon:'≬',    bt:'leaf', type:'leaf',
+        desc:'Extracts structured data and summaries from search results.', children:[] },
+      { id:'ce',   label:'Code Execution',      icon:'▷',    bt:'sel',  type:'sel',
+        desc:'Routes code to the appropriate execution environment.', children:['bash','test'] },
+      { id:'bash', label:'Bash Runner',         icon:'$_',   bt:'leaf', type:'leaf',
+        desc:'Shell command execution with captured stdout/stderr.', children:[] },
+      { id:'test', label:'Test Runner',         icon:'✓',    bt:'seq',  type:'seq',
+        desc:'Discovers, runs, and aggregates test suite results.', children:['ci'] },
+      { id:'ci',   label:'CI Integration',      icon:'⊞',    bt:'leaf', type:'leaf',
+        desc:'Interfaces with GitHub Actions, CI pipelines, and build status.', children:[] },
+      { id:'mcp',  label:'MCP Protocol',        icon:'⊛',    bt:'seq',  type:'seq',
+        desc:'Model Context Protocol for extensible third-party tool plugins.', children:['mcd','mci'] },
+      { id:'mcd',  label:'Tool Discovery',      icon:'◎',    bt:'leaf', type:'leaf',
+        desc:'Discovers available MCP tools, schemas, and capabilities.', children:[] },
+      { id:'mci',  label:'Tool Invocation',     icon:'◉',    bt:'leaf', type:'leaf',
+        desc:'Invokes MCP tools with validated typed parameter payloads.', children:[] },
+    ]
+  },
+
+  // ─── TREE 3: CODE GEN ────────────────────────────────────────────
+  {
+    id: 'code', name: 'Code Gen', subtitle: 'Software Engineering Intelligence',
+    theme: {
+      primary: '#ff5530', secondary: '#ff9070', accent: '#801808',
+      edge: '#3a1008', edgeLit: '#8a2810', bg: '#090200',
+      glowFilter: 'glow-red', nodeGlow: 'drop-shadow(0 0 10px #e04020)'
+    },
+    root: 'ci',
+    nodes: [
+      { id:'ci',   label:'Code Intelligence',   icon:'⟨/⟩',  bt:'seq',  type:'root',
+        desc:'Unified code understanding, generation, and review engine.', children:['und','gen','rev'] },
+      { id:'und',  label:'Understanding',       icon:'≋',    bt:'seq',  type:'seq',
+        desc:'Deep comprehension of code structure, intent, and behavior.', children:['ast','flow'] },
+      { id:'ast',  label:'AST Analysis',        icon:'⊢',    bt:'leaf', type:'leaf',
+        desc:'Parses Abstract Syntax Trees for precise structural analysis.', children:[] },
+      { id:'flow', label:'Data Flow',           icon:'⇀',    bt:'seq',  type:'seq',
+        desc:'Tracks data flow, control flow, aliasing, and side-effects.', children:['bugs'] },
+      { id:'bugs', label:'Bug Detection',       icon:'⊗',    bt:'sel',  type:'sel',
+        desc:'Routes to static or semantic bug analysis strategy.', children:['sbug','lbug'] },
+      { id:'sbug', label:'Static Analysis',     icon:'□',    bt:'leaf', type:'leaf',
+        desc:'Type errors, null dereferences, memory safety violations.', children:[] },
+      { id:'lbug', label:'Logic Bugs',          icon:'⊠',    bt:'leaf', type:'leaf',
+        desc:'Off-by-one, race conditions, invariant violations.', children:[] },
+      { id:'gen',  label:'Code Generation',     icon:'∓',    bt:'sel',  type:'sel',
+        desc:'Selects generation depth: function, class, or full architecture.', children:['fn','cls','arch'] },
+      { id:'fn',   label:'Functions',           icon:'ƒ',    bt:'leaf', type:'leaf',
+        desc:'Well-typed functions with contracts and documentation.', children:[] },
+      { id:'cls',  label:'Class Design',        icon:'⊞',    bt:'seq',  type:'seq',
+        desc:'Class hierarchies with encapsulation and composition patterns.', children:['iface'] },
+      { id:'iface',label:'Interfaces',          icon:'⊟',    bt:'leaf', type:'leaf',
+        desc:'Defines clean API contracts and abstract interface types.', children:[] },
+      { id:'arch', label:'Architecture',        icon:'⊕',    bt:'seq',  type:'seq',
+        desc:'System-level design with scalability and resilience patterns.', children:['sys'] },
+      { id:'sys',  label:'System Design',       icon:'⊡',    bt:'leaf', type:'leaf',
+        desc:'Distributed system design with service boundaries and APIs.', children:[] },
+      { id:'rev',  label:'Code Review',         icon:'≡',    bt:'seq',  type:'seq',
+        desc:'Comprehensive quality analysis, scoring, and refactor suggestions.', children:['qual','ref'] },
+      { id:'qual', label:'Quality Check',       icon:'✓',    bt:'leaf', type:'leaf',
+        desc:'Complexity, maintainability, style, and coverage scoring.', children:[] },
+      { id:'ref',  label:'Refactoring',         icon:'⟳',    bt:'leaf', type:'leaf',
+        desc:'Semantics-preserving automated refactor with explanation.', children:[] },
+    ]
+  },
+];
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+
+let curTree = 0;
+let nodeMaps = {};       // curTree -> { id: nodeObj }
+let selNode = null;
+let isRunning = false;
+let panX = 0, panY = 0, zoom = 1;
+let dragging = false, lastMX = 0, lastMY = 0;
+let animFrameId = null;
+let dirty = true;        // needs re-render
+
+// Init all trees
+TREES.forEach((tree, i) => {
+  const nm = {};
+  for (const n of tree.nodes) nm[n.id] = { ...n, unlocked: n.type === 'root', state: 'idle' };
+  // Build parent map
+  for (const n of tree.nodes) {
+    if (n.children) for (const cid of n.children) if (nm[cid]) nm[cid].parent = n.id;
+  }
+  // Compute layout
+  computeLayout(tree.root, nm);
+  nodeMaps[i] = nm;
+});
+
+// ═══════════════════════════════════════════════
+//  LAYOUT
+// ═══════════════════════════════════════════════
+
+function subtreeWidth(id, nm) {
+  const n = nm[id];
+  if (!n || !n.children || n.children.length === 0) return 1;
+  return n.children.reduce((s, cid) => s + subtreeWidth(cid, nm), 0);
+}
+
+function computeLayout(rootId, nm) {
+  function assign(id, x, y) {
+    const n = nm[id]; if (!n) return;
+    n.x = x; n.y = y;
+    if (!n.children || n.children.length === 0) return;
+    const tw = subtreeWidth(id, nm);
+    let cx = x - (tw * (NW + HG)) / 2;
+    for (const cid of n.children) {
+      const cw = subtreeWidth(cid, nm);
+      assign(cid, cx + (cw * (NW + HG)) / 2, y + NH + VG);
+      cx += cw * (NW + HG);
+    }
+  }
+  assign(rootId, 0, 0);
+}
+
+// ═══════════════════════════════════════════════
+//  RENDERING (SVG)
+// ═══════════════════════════════════════════════
+
+const svg = document.getElementById('tree-svg');
+const treeRoot = document.getElementById('tree-root');
+const tooltip = document.getElementById('tooltip');
+
+function nm() { return nodeMaps[curTree]; }
+function tr() { return TREES[curTree]; }
+
+function nodeColors(n) {
+  const t = tr().theme;
+  if (!n.unlocked) return { fill:'#0d0f1c', stroke:'#1a1c2e', text:'#252840' };
+  if (n.state === 'active')  return { fill:'#ffffff18', stroke:'#ffffff', text:'#ffffff' };
+  if (n.state === 'success') return { fill:'#001f0a', stroke:'#20a050', text:'#40e080' };
+  if (n.state === 'fail')    return { fill:'#1f0004', stroke:'#a02030', text:'#e04060' };
+  if (n.type === 'root')    return { fill:t.accent+'33', stroke:t.primary, text:t.secondary };
+  if (n.bt === 'seq')       return { fill:'#0a1228', stroke:'#1a3070', text:t.primary };
+  if (n.bt === 'sel')       return { fill:'#1a0e00', stroke:'#604020', text:'#ff9040' };
+  return { fill:'#041410', stroke:'#185038', text:'#40c070' };
+}
+
+function btBadge(bt) {
+  if (bt === 'seq') return { text:'SEQ', color:'#2040a0' };
+  if (bt === 'sel') return { text:'SEL', color:'#906020' };
+  return { text:'ACT', color:'#185030' };
+}
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function renderFrame() {
+  if (!dirty) return;
+  dirty = false;
+
+  const nodeMap = nm();
+  const tree = tr();
+  const nodes = Object.values(nodeMap);
+
+  while (treeRoot.firstChild) treeRoot.removeChild(treeRoot.lastChild);
+
+  // Edges
+  const eg = svgEl('g', {});
+  for (const n of nodes) {
+    if (!n.children) continue;
+    for (const cid of n.children) {
+      const c = nodeMap[cid]; if (!c) continue;
+      const x1 = n.x, y1 = n.y + NH / 2;
+      const x2 = c.x, y2 = c.y - NH / 2;
+      const my = (y1 + y2) / 2;
+      const lit = (n.state === 'active' || n.state === 'success') && (c.state === 'active' || c.state === 'success');
+      const path = svgEl('path', {
+        d: `M${x1},${y1} C${x1},${my+24} ${x2},${my-24} ${x2},${y2}`,
+        stroke: lit ? tree.theme.edgeLit : tree.theme.edge,
+        'stroke-width': lit ? '2.5' : '1.5',
+        fill: 'none',
+        opacity: n.unlocked ? '1' : '0.25',
+      });
+      if (lit) path.setAttribute('filter', 'url(#glow-sm)');
+      eg.appendChild(path);
+    }
+  }
+  treeRoot.appendChild(eg);
+
+  // Nodes
+  const ng = svgEl('g', {});
+  for (const n of nodes) {
+    const c = nodeColors(n);
+    const badge = btBadge(n.bt);
+    const g = svgEl('g', { transform:`translate(${n.x - NW/2},${n.y - NH/2})`, class:'tree-node', 'data-id':n.id });
+    g.style.cursor = 'pointer';
+
+    // Glow halo (unlocked only)
+    if (n.unlocked && n.state !== 'idle') {
+      const halo = svgEl('rect', { x:'-5', y:'-5', width:NW+10, height:NH+10, rx:'12',
+        fill: n.state === 'active' ? '#ffffff' : n.state === 'success' ? '#20a050' : '#a02030',
+        opacity:'0.08', filter:`url(#${tree.theme.glowFilter})` });
+      g.appendChild(halo);
+    } else if (n.unlocked && n.id === selNode) {
+      const halo = svgEl('rect', { x:'-3', y:'-3', width:NW+6, height:NH+6, rx:'10',
+        fill:tree.theme.primary, opacity:'0.12', filter:`url(#glow-sm)` });
+      g.appendChild(halo);
+    }
+
+    // Main rect
+    const rect = svgEl('rect', { width:NW, height:NH, rx:'7',
+      fill:c.fill, stroke:c.stroke, 'stroke-width': n.id === selNode ? '1.8' : '1' });
+    g.appendChild(rect);
+
+    // Left accent bar
+    const bar = svgEl('rect', { x:'0', y:'0', width:'3', height:NH, rx:'3',
+      fill: n.unlocked ? c.stroke : '#1a1c2e', opacity:'0.9' });
+    g.appendChild(bar);
+
+    // Icon
+    const icon = svgEl('text', { x:'14', y:'30', 'font-size':'16',
+      fill: n.unlocked ? c.text : '#252838', 'font-family':'monospace' });
+    icon.textContent = n.icon;
+    g.appendChild(icon);
+
+    // Label
+    const lbl = svgEl('text', { x:'38', y:'23', 'font-size':'12', 'font-weight':'700',
+      fill: n.unlocked ? c.text : '#252840',
+      'font-family':'Segoe UI, system-ui, sans-serif' });
+    lbl.textContent = n.label;
+    g.appendChild(lbl);
+
+    // BT badge
+    const bt = svgEl('text', { x:'38', y:'39', 'font-size':'9', 'font-weight':'700',
+      fill: n.unlocked ? badge.color : '#1e2030',
+      'font-family':'monospace', 'letter-spacing':'1' });
+    bt.textContent = badge.text;
+    g.appendChild(bt);
+
+    // State dot
+    if (n.state === 'success') {
+      const dot = svgEl('circle', { cx:NW-10, cy:'10', r:'5', fill:'#30d060', filter:'url(#glow-sm)' });
+      g.appendChild(dot);
+    } else if (n.state === 'fail') {
+      const dot = svgEl('circle', { cx:NW-10, cy:'10', r:'5', fill:'#d03040', filter:'url(#glow-sm)' });
+      g.appendChild(dot);
+    } else if (n.state === 'active') {
+      const dot = svgEl('circle', { cx:NW-10, cy:'10', r:'5', fill:'#ffffff',
+        filter:'url(#glow-md)', class:'node-active' });
+      g.appendChild(dot);
+    } else if (!n.unlocked) {
+      const lock = svgEl('text', { x:NW-16, y:'14', 'font-size':'9', fill:'#252840' });
+      lock.textContent = '⊘';
+      g.appendChild(lock);
+    }
+
+    g.addEventListener('click', e => { e.stopPropagation(); clickNode(n.id); });
+    g.addEventListener('mouseenter', e => showTip(e, n.desc));
+    g.addEventListener('mouseleave', hideTip);
+    ng.appendChild(g);
+  }
+  treeRoot.appendChild(ng);
+
+  // Apply transform
+  treeRoot.setAttribute('transform', `translate(${panX},${panY}) scale(${zoom})`);
+}
+
+function loop() {
+  renderFrame();
+  animFrameId = requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════
+//  INTERACTION
+// ═══════════════════════════════════════════════
+
+function clickNode(id) {
+  selNode = id;
+  const n = nm()[id];
+  const tree = tr();
+
+  document.getElementById('sel-name').textContent = n.label;
+  document.getElementById('sel-desc').textContent = n.desc;
+
+  const meta = document.getElementById('sel-meta');
+  meta.innerHTML = '';
+  const mkTag = (txt, cls) => { const s = document.createElement('span'); s.className=`mtag ${cls}`; s.textContent=txt; meta.appendChild(s); };
+  mkTag(n.type.toUpperCase(),  `mtag-${n.type}`);
+  mkTag(n.bt.toUpperCase(),    n.bt==='seq'?'mtag-seq':n.bt==='sel'?'mtag-sel':'mtag-leaf');
+  mkTag(n.unlocked?'UNLOCKED':'LOCKED', n.unlocked?'mtag-unlocked':'mtag-locked');
+
+  const btn = document.getElementById('unlock-btn');
+  const parentOk = !n.parent || nm()[n.parent]?.unlocked;
+  if (n.unlocked) {
+    btn.textContent = '✓ Already Unlocked'; btn.className='no';
+    btn.onclick = null;
+  } else if (parentOk) {
+    btn.textContent = '⊕ Unlock Skill'; btn.className='can';
+    btn.onclick = () => doUnlock(id);
+  } else {
+    btn.textContent = `⊗ Unlock ${nm()[n.parent]?.label} first`; btn.className='no';
+    btn.onclick = null;
+  }
+  dirty = true;
+}
+
+function doUnlock(id) {
+  nm()[id].unlocked = true;
+  addLog(`Unlocked: ${nm()[id].label}`, 's');
+  clickNode(id);
+  updateStats();
+  dirty = true;
+}
+
+function showTip(e, text) {
+  tooltip.textContent = text;
+  tooltip.style.left = (e.clientX + 12) + 'px';
+  tooltip.style.top  = (e.clientY - 45) + 'px';
+  tooltip.classList.add('v');
+}
+function hideTip() { tooltip.classList.remove('v'); }
+
+// ═══════════════════════════════════════════════
+//  BEHAVIOR TREE EXECUTION
+// ═══════════════════════════════════════════════
+
+function addLog(msg, type='') {
+  const log = document.getElementById('exec-log');
+  const d = document.createElement('div');
+  d.className = `le ${type}`;
+  d.textContent = `> ${msg}`;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  dirty = true;
+}
+
+function clearLog() {
+  document.getElementById('exec-log').innerHTML = '';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function execBT(id) {
+  const nodeMap = nm();
+  const n = nodeMap[id];
+  if (!n) return false;
+  if (!n.unlocked) { addLog(`${n.label}: SKIPPED (locked)`, 'f'); return false; }
+
+  n.state = 'active'; dirty = true;
+  await sleep(350);
+
+  if (!n.children || n.children.length === 0) {
+    addLog(`${n.label}...`, 'a');
+    await sleep(280 + Math.random() * 350);
+    const ok = Math.random() > 0.12;
+    n.state = ok ? 'success' : 'fail'; dirty = true;
+    addLog(`${n.label}: ${ok ? 'SUCCESS' : 'FAIL'}`, ok ? 's' : 'f');
+    return ok;
+  }
+
+  let result = false;
+  if (n.bt === 'seq') {
+    addLog(`[SEQ] ${n.label} — running ${n.children.length} children`, 'seq');
+    result = true;
+    for (const cid of n.children) {
+      const ok = await execBT(cid);
+      if (!ok) { result = false; break; }
+    }
+  } else if (n.bt === 'sel') {
+    addLog(`[SEL] ${n.label} — trying children...`, 'sel');
+    result = false;
+    for (const cid of n.children) {
+      const ok = await execBT(cid);
+      if (ok) { result = true; break; }
+    }
+  } else {
+    result = true;
+    for (const cid of n.children) await execBT(cid);
+  }
+  n.state = result ? 'success' : 'fail'; dirty = true;
+  return result;
+}
+
+async function runTree() {
+  if (isRunning) return;
+  isRunning = true;
+  const btn = document.getElementById('execute-btn');
+  btn.textContent = '■ STOP'; btn.className = 'btn btn-execute running';
+
+  for (const n of Object.values(nm())) n.state = 'idle';
+  clearLog();
+  addLog(`Running: ${tr().name}`, 'h');
+  addLog('─'.repeat(24), 'h');
+
+  const ok = await execBT(tr().root);
+
+  addLog('─'.repeat(24), 'h');
+  addLog(`Result: ${ok ? 'SUCCESS' : 'FAIL'}`, ok ? 's' : 'f');
+
+  btn.textContent = '▶ RUN'; btn.className = 'btn btn-execute';
+  isRunning = false;
+  dirty = true;
+}
+
+// ═══════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════
+
+function updateStats() {
+  const nodes = Object.values(nm());
+  const total = nodes.length;
+  const unlocked = nodes.filter(n => n.unlocked).length;
+  document.getElementById('stats-bar').textContent = `${unlocked} / ${total} unlocked`;
+}
+
+function centerView() {
+  const nodes = Object.values(nm());
+  if (!nodes.length) return;
+  const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+  const minX = Math.min(...xs) - NW, maxX = Math.max(...xs) + NW;
+  const minY = Math.min(...ys) - NH, maxY = Math.max(...ys) + NH;
+  const tw = maxX - minX, th = maxY - minY;
+  const sw = svg.clientWidth || window.innerWidth - 260;
+  const sh = svg.clientHeight || window.innerHeight - 52;
+  zoom = Math.min(sw / tw, sh / th, 1.1) * 0.82;
+  panX = sw / 2 - ((minX + maxX) / 2) * zoom;
+  panY = sh * 0.10 - minY * zoom;
+}
+
+function switchTree(idx) {
+  curTree = idx;
+  selNode = null;
+  document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  document.getElementById('sel-name').textContent = TREES[idx].name;
+  document.getElementById('sel-desc').textContent = TREES[idx].subtitle;
+  document.getElementById('sel-meta').innerHTML = '';
+  const btn = document.getElementById('unlock-btn');
+  btn.textContent = 'Select a skill'; btn.className = 'no'; btn.onclick = null;
+  clearLog();
+  addLog(`Loaded: ${TREES[idx].name}`, 'h');
+  addLog(TREES[idx].subtitle);
+  updateStats();
+  centerView();
+  dirty = true;
+}
+
+function initTabs() {
+  const tabs = document.getElementById('tree-tabs');
+  TREES.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = `tab-btn ${i === 0 ? 'active' : ''}`;
+    b.textContent = t.name;
+    b.title = t.subtitle;
+    b.onclick = () => switchTree(i);
+    tabs.appendChild(b);
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  PAN & ZOOM
+// ═══════════════════════════════════════════════
+
+const cont = document.getElementById('tree-container');
+
+cont.addEventListener('mousedown', e => {
+  if (e.target.closest('.tree-node')) return;
+  dragging = true; lastMX = e.clientX; lastMY = e.clientY;
+  cont.classList.add('dragging');
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  panX += e.clientX - lastMX; panY += e.clientY - lastMY;
+  lastMX = e.clientX; lastMY = e.clientY;
+  dirty = true;
+});
+window.addEventListener('mouseup', () => { dragging = false; cont.classList.remove('dragging'); });
+
+cont.addEventListener('wheel', e => {
+  e.preventDefault();
+  const d = e.deltaY > 0 ? 0.88 : 1.12;
+  const r = cont.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  panX = mx - (mx - panX) * d; panY = my - (my - panY) * d;
+  zoom = Math.max(0.15, Math.min(3.0, zoom * d));
+  dirty = true;
+}, { passive: false });
+
+// ═══════════════════════════════════════════════
+//  BUTTONS & KEYS
+// ═══════════════════════════════════════════════
+
+document.getElementById('execute-btn').onclick = runTree;
+
+document.getElementById('reset-btn').onclick = () => {
+  if (isRunning) return;
+  const root = TREES[curTree].root;
+  for (const n of Object.values(nm())) { n.unlocked = n.id === root; n.state = 'idle'; }
+  selNode = null;
+  document.getElementById('sel-name').textContent = TREES[curTree].name;
+  document.getElementById('sel-desc').textContent = TREES[curTree].subtitle;
+  document.getElementById('sel-meta').innerHTML = '';
+  const btn = document.getElementById('unlock-btn');
+  btn.textContent = 'Select a skill'; btn.className = 'no'; btn.onclick = null;
+  clearLog();
+  addLog('Tree reset. Only root is unlocked.');
+  updateStats();
+  dirty = true;
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'f' || e.key === 'F') { centerView(); dirty = true; }
+  if (e.key === 'Enter' && !isRunning) runTree();
+});
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+
+initTabs();
+centerView();
+updateStats();
+clearLog();
+addLog('Claude Skill Tree v1.0', 'h');
+addLog('─'.repeat(24), 'h');
+addLog('Nodes execute as a Behavior Tree:');
+addLog('  SEQ: all children must succeed');
+addLog('  SEL: first success wins');
+addLog('  ACT: leaf skill execution');
+addLog('─'.repeat(24), 'h');
+addLog('Unlock skills, then press ▶ RUN');
+addLog('Press F to fit view, scroll to zoom');
+loop();
+
+window.addEventListener('resize', () => { centerView(); dirty = true; });
+</script>
+</body>
+</html>
