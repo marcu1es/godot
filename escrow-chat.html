@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EscrowChat — Mediated Messaging</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:      #090912;
+      --surface: #11111e;
+      --panel:   #0d0d1b;
+      --border:  #1c1c32;
+      --text:    #dde3f0;
+      --muted:   #4a5270;
+      --u1:  #60a5fa;
+      --a1:  #fb923c;
+      --a2:  #34d399;
+      --u2:  #a78bfa;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── HEADER ─────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--u1), var(--u2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px;
+    }
+
+    .logo h1 {
+      font-size: 19px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--u1), var(--u2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .logo p {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--a2);
+    }
+
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--a2);
+      animation: blink 2s infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── FLOW BAR ────────────────────────────────────── */
+    .flow-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .fn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 13px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .fn-u1 { background:rgba(96,165,250,.1);  color:var(--u1); border:1px solid rgba(96,165,250,.3);  }
+    .fn-a1 { background:rgba(251,146,60,.1);  color:var(--a1); border:1px solid rgba(251,146,60,.3);  }
+    .fn-a2 { background:rgba(52,211,153,.1);  color:var(--a2); border:1px solid rgba(52,211,153,.3);  }
+    .fn-u2 { background:rgba(167,139,250,.1); color:var(--u2); border:1px solid rgba(167,139,250,.3); }
+
+    .fa { color: var(--border); font-size: 20px; padding: 0 6px; user-select:none; }
+
+    .flow-note {
+      margin-left: 20px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── MAIN ───────────────────────────────────────── */
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── PANEL ──────────────────────────────────────── */
+    .panel {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+    }
+
+    .panel:last-child { border-right: none; }
+
+    /* panel header */
+    .ph {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .av {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .u1 .av { background:rgba(96,165,250,.12);  color:var(--u1); border:1px solid rgba(96,165,250,.3); }
+    .a1 .av { background:rgba(251,146,60,.12);  color:var(--a1); border:1px solid rgba(251,146,60,.3); }
+    .a2 .av { background:rgba(52,211,153,.12);  color:var(--a2); border:1px solid rgba(52,211,153,.3); }
+    .u2 .av { background:rgba(167,139,250,.12); color:var(--u2); border:1px solid rgba(167,139,250,.3);}
+
+    .ph-info { flex:1; }
+    .ph-name { font-size:14px; font-weight:600; }
+    .ph-sub  { font-size:11px; color:var(--muted); margin-top:1px; }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    .u1 .badge { background:rgba(96,165,250,.1);  color:var(--u1); }
+    .a1 .badge { background:rgba(251,146,60,.1);  color:var(--a1); }
+    .a2 .badge { background:rgba(52,211,153,.1);  color:var(--a2); }
+    .u2 .badge { background:rgba(167,139,250,.1); color:var(--u2); }
+
+    /* messages */
+    .msgs {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .msgs::-webkit-scrollbar { width: 4px; }
+    .msgs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .divider {
+      display: flex; align-items: center; gap: 8px;
+      margin: 4px 0;
+    }
+
+    .divider::before, .divider::after { content:''; flex:1; height:1px; background:var(--border); }
+    .divider span { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; white-space:nowrap; }
+
+    .msg { max-width:88%; display:flex; flex-direction:column; gap:3px; }
+    .msg.out { align-self:flex-end; }
+    .msg.in  { align-self:flex-start; }
+
+    .bubble {
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .msg.out .bubble { border-bottom-right-radius: 4px; }
+    .msg.in  .bubble { border-bottom-left-radius: 4px; }
+
+    /* bubble colours per panel */
+    .u1 .msg.out .bubble { background:rgba(96,165,250,.18); border:1px solid rgba(96,165,250,.3); }
+    .u1 .msg.in  .bubble { background:#151525; border:1px solid var(--border); }
+    .a1 .msg.in  .bubble { background:rgba(251,146,60,.1);  border:1px solid rgba(251,146,60,.25); }
+    .a1 .msg.out .bubble { background:rgba(251,146,60,.18); border:1px solid rgba(251,146,60,.35); }
+    .a2 .msg.in  .bubble { background:rgba(52,211,153,.08); border:1px solid rgba(52,211,153,.25); }
+    .a2 .msg.out .bubble { background:rgba(52,211,153,.15); border:1px solid rgba(52,211,153,.35); }
+    .u2 .msg.in  .bubble { background:rgba(167,139,250,.13);border:1px solid rgba(167,139,250,.3); }
+    .u2 .msg.out .bubble { background:rgba(167,139,250,.18);border:1px solid rgba(167,139,250,.3); }
+
+    .meta {
+      font-size: 10px;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    .msg.out .meta { justify-content: flex-end; }
+
+    .tag {
+      display: inline-flex; align-items: center; gap: 2px;
+      font-size: 10px; padding: 1px 6px; border-radius: 8px;
+    }
+
+    .tag.escrow   { background:rgba(251,191,36,.1);  color:#fbbf24; }
+    .tag.pending  { background:rgba(251,146,60,.1);  color:var(--a1); }
+    .tag.review   { background:rgba(52,211,153,.1);  color:var(--a2); }
+    .tag.done     { background:rgba(96,165,250,.1);  color:var(--u1); }
+    .tag.rejected { background:rgba(248,113,113,.1); color:#f87171; }
+
+    /* ── QUEUE BAR (agents) ──────────────────────────── */
+    .queue-bar {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 12px;
+      flex-shrink: 0;
+    }
+
+    .ql { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 7px; }
+
+    .qi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .pdot {
+      width: 6px; height: 6px; border-radius: 50%;
+      flex-shrink: 0;
+      animation: blink 1s infinite;
+    }
+
+    .a1 .pdot { background: var(--a1); }
+    .a2 .pdot { background: var(--a2); }
+
+    .qt {
+      flex: 1;
+      font-size: 12px; color: #7a89a8;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .btns { display: flex; gap: 6px; flex-shrink: 0; }
+
+    .btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11px; font-weight: 700;
+      border: none; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      letter-spacing: .3px;
+    }
+
+    .btn:hover   { opacity: .85; transform: translateY(-1px); }
+    .btn:active  { transform: translateY(0); }
+
+    .btn-fwd  { background:rgba(251,146,60,.2);  color:var(--a1); border:1px solid rgba(251,146,60,.4);  }
+    .btn-del  { background:rgba(52,211,153,.2);  color:var(--a2); border:1px solid rgba(52,211,153,.4);  }
+    .btn-rej  { background:rgba(248,113,113,.1); color:#f87171;   border:1px solid rgba(248,113,113,.3); }
+
+    /* ── INPUT ──────────────────────────────────────── */
+    .input-bar {
+      padding: 11px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      max-height: 78px;
+      overflow-y: auto;
+      transition: border-color .15s;
+      line-height: 1.4;
+    }
+
+    textarea::placeholder { color: #2a3050; }
+
+    .u1 textarea:focus { border-color: rgba(96,165,250,.5); }
+    .u2 textarea:focus { border-color: rgba(167,139,250,.5); }
+
+    .send {
+      width: 35px; height: 35px;
+      border-radius: 9px;
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      transition: transform .15s, opacity .15s;
+    }
+
+    .send:hover { transform: scale(1.08); opacity: .9; }
+
+    .u1 .send { background:rgba(96,165,250,.2);  color:var(--u1); border:1px solid rgba(96,165,250,.4);  }
+    .u2 .send { background:rgba(167,139,250,.2); color:var(--u2); border:1px solid rgba(167,139,250,.4); }
+
+    /* ── TOAST ──────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 22px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1a1a2e;
+      border: 1px solid #2e2e50;
+      border-radius: 12px;
+      padding: 11px 18px;
+      font-size: 13px;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 4px 28px rgba(0,0,0,.5);
+      transition: transform .32s cubic-bezier(.34,1.56,.64,1);
+      z-index: 999;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── UTILS ──────────────────────────────────────── */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    <div>
+      <h1>EscrowChat</h1>
+      <p>Mediated Secure Messaging</p>
+    </div>
+  </div>
+  <div class="live-badge"><div class="live-dot"></div> Session Active</div>
+</header>
+
+<!-- FLOW BAR -->
+<div class="flow-bar">
+  <div class="fn fn-u1">👤 User 1</div>
+  <div class="fa">→</div>
+  <div class="fn fn-a1">🛡 Agent 1</div>
+  <div class="fa">→</div>
+  <div class="fn fn-a2">🛡 Agent 2</div>
+  <div class="fa">→</div>
+  <div class="fn fn-u2">👤 User 2</div>
+  <div class="flow-note">↩ replies travel in reverse</div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- ── USER 1 ── -->
+  <div class="panel u1" id="p-u1">
+    <div class="ph">
+      <div class="av">A</div>
+      <div class="ph-info">
+        <div class="ph-name">Alice</div>
+        <div class="ph-sub">alice@example.com</div>
+      </div>
+      <span class="badge">User 1</span>
+    </div>
+
+    <div class="msgs" id="m-u1">
+      <div class="divider"><span>Today</span></div>
+
+      <div class="msg out">
+        <div class="bubble">Hey Bob, did you review the contract I sent over?</div>
+        <div class="meta"><span>10:42 AM</span><span class="tag done">✓ delivered</span></div>
+      </div>
+
+      <div class="msg in">
+        <div class="bubble">Yes! I had a few questions about section 3. Can we discuss?</div>
+        <div class="meta"><span>10:48 AM</span></div>
+      </div>
+
+      <div class="msg out">
+        <div class="bubble">Sure, section 3 covers the payment terms. What specifically concerns you?</div>
+        <div class="meta"><span>10:51 AM</span><span class="tag escrow" id="s-u1-last">⏳ in escrow</span></div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="i-u1" placeholder="Message Bob (via escrow)…" rows="1"></textarea>
+      <button class="send" onclick="send('u1')">➤</button>
+    </div>
+  </div>
+
+  <!-- ── AGENT 1 ── -->
+  <div class="panel a1" id="p-a1">
+    <div class="ph">
+      <div class="av">A1</div>
+      <div class="ph-info">
+        <div class="ph-name">Agent Alpha</div>
+        <div class="ph-sub">Escrow Mediator · outbound</div>
+      </div>
+      <span class="badge">Agent 1</span>
+    </div>
+
+    <div class="msgs" id="m-a1">
+      <div class="divider"><span>Today</span></div>
+
+      <div class="msg in">
+        <div class="bubble">Hey Bob, did you review the contract I sent over?</div>
+        <div class="meta"><span>10:42 AM</span><span class="tag done">✓ forwarded</span></div>
+      </div>
+
+      <div class="msg in">
+        <div class="bubble">Sure, section 3 covers the payment terms. What specifically concerns you?</div>
+        <div class="meta"><span>10:51 AM</span><span class="tag pending">⏳ pending</span></div>
+      </div>
+    </div>
+
+    <div class="queue-bar" id="q-a1">
+      <div class="ql">📥 Pending Review</div>
+      <div class="qi">
+        <div class="pdot"></div>
+        <span class="qt" id="qt-a1">"Sure, section 3 covers the payment terms…"</span>
+        <div class="btns">
+          <button class="btn btn-rej" onclick="reject('a1')">✕ Reject</button>
+          <button class="btn btn-fwd" onclick="forward()">Forward →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── AGENT 2 ── -->
+  <div class="panel a2" id="p-a2">
+    <div class="ph">
+      <div class="av">A2</div>
+      <div class="ph-info">
+        <div class="ph-name">Agent Beta</div>
+        <div class="ph-sub">Escrow Mediator · inbound</div>
+      </div>
+      <span class="badge">Agent 2</span>
+    </div>
+
+    <div class="msgs" id="m-a2">
+      <div class="divider"><span>Today</span></div>
+
+      <div class="msg in">
+        <div class="bubble">Hey Bob, did you review the contract I sent over?</div>
+        <div class="meta"><span>10:42 AM</span><span class="tag done">✓ delivered</span></div>
+      </div>
+    </div>
+
+    <div class="queue-bar hidden" id="q-a2">
+      <div class="ql">📥 Pending Delivery</div>
+      <div class="qi">
+        <div class="pdot"></div>
+        <span class="qt" id="qt-a2"></span>
+        <div class="btns">
+          <button class="btn btn-rej" onclick="reject('a2')">✕ Reject</button>
+          <button class="btn btn-del" onclick="deliver()">Deliver ✓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── USER 2 ── -->
+  <div class="panel u2" id="p-u2">
+    <div class="ph">
+      <div class="av">B</div>
+      <div class="ph-info">
+        <div class="ph-name">Bob</div>
+        <div class="ph-sub">bob@example.com</div>
+      </div>
+      <span class="badge">User 2</span>
+    </div>
+
+    <div class="msgs" id="m-u2">
+      <div class="divider"><span>Today</span></div>
+
+      <div class="msg in">
+        <div class="bubble">Hey Bob, did you review the contract I sent over?</div>
+        <div class="meta"><span>10:42 AM</span></div>
+      </div>
+
+      <div class="msg out">
+        <div class="bubble">Yes! I had a few questions about section 3. Can we discuss?</div>
+        <div class="meta"><span>10:48 AM</span><span class="tag done">✓ delivered</span></div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="i-u2" placeholder="Reply to Alice (via escrow)…" rows="1"></textarea>
+      <button class="send" onclick="send('u2')">➤</button>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- TOAST -->
+<div id="toast">
+  <span id="ti">📨</span>
+  <span id="tt">Message sent</span>
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────
+  let pending = { text: '', from: '' };
+
+  // ── Helpers ───────────────────────────────────────
+  function now() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function toast(icon, msg) {
+    document.getElementById('ti').textContent = icon;
+    document.getElementById('tt').textContent = msg;
+    const el = document.getElementById('toast');
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  function scrollBot(id) {
+    const el = document.getElementById(id);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function addMsg(containerId, text, dir, tagClass, tagText) {
+    const c = document.getElementById(containerId);
+    const d = document.createElement('div');
+    d.className = `msg ${dir}`;
+
+    const tagHtml = tagClass
+      ? `<span class="tag ${tagClass}">${tagText}</span>`
+      : '';
+
+    d.innerHTML = `
+      <div class="bubble">${escHtml(text)}</div>
+      <div class="meta"><span>${now()}</span>${tagHtml}</div>
+    `;
+    c.appendChild(d);
+    scrollBot(containerId);
+    return d;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function truncate(s, n) {
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+
+  function setTag(msgEl, tagClass, tagText) {
+    const t = msgEl && msgEl.querySelector('.tag');
+    if (t) { t.className = `tag ${tagClass}`; t.textContent = tagText; }
+  }
+
+  // Track last msg element per panel for status updates
+  const lastMsgEl = {};
+
+  // ── SEND ──────────────────────────────────────────
+  function send(who) {
+    const input = document.getElementById(`i-${who}`);
+    const text  = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    input.style.height = '';
+    pending = { text, from: who };
+    const t = now();
+
+    if (who === 'u1') {
+      // User1 sees it as "in escrow"
+      lastMsgEl['u1'] = addMsg('m-u1', text, 'out', 'escrow', '⏳ in escrow');
+      // Agent1 sees it as pending
+      lastMsgEl['a1-new'] = addMsg('m-a1', text, 'in', 'pending', '⏳ pending');
+
+      // Show agent1 queue
+      document.getElementById('qt-a1').textContent = `"${truncate(text, 42)}"`;
+      document.getElementById('q-a1').classList.remove('hidden');
+
+      toast('🔐', 'Message in escrow — Agent 1 must review');
+    } else {
+      // Bob replies — reverse flow: agent2 → agent1 → alice
+      lastMsgEl['u2'] = addMsg('m-u2', text, 'out', 'escrow', '⏳ in escrow');
+      lastMsgEl['a2-reply'] = addMsg('m-a2', text, 'out', 'pending', '⏳ pending');
+
+      document.getElementById('qt-a2').textContent = `"${truncate(text, 42)}"`;
+      document.getElementById('q-a2').classList.remove('hidden');
+
+      toast('🔐', 'Reply in escrow — Agent 2 must review');
+    }
+  }
+
+  // ── FORWARD (Agent1 → Agent2) ─────────────────────
+  function forward() {
+    const text = pending.text;
+    if (!text && pending.from !== 'u1') return;
+
+    // Agent1: mark forwarded
+    if (lastMsgEl['a1-new']) setTag(lastMsgEl['a1-new'], 'done', '✓ forwarded');
+    document.getElementById('q-a1').classList.add('hidden');
+
+    // User1: update status
+    if (lastMsgEl['u1']) setTag(lastMsgEl['u1'], 'review', '⏳ at Agent 2');
+
+    // Agent2: arrives pending delivery
+    lastMsgEl['a2-new'] = addMsg('m-a2', text, 'in', 'pending', '⏳ pending delivery');
+
+    document.getElementById('qt-a2').textContent = `"${truncate(text, 42)}"`;
+    document.getElementById('q-a2').classList.remove('hidden');
+
+    toast('↗️', 'Forwarded to Agent 2');
+  }
+
+  // ── DELIVER (Agent2 → User2) ──────────────────────
+  function deliver() {
+    const text = pending.text;
+    if (!text) return;
+
+    if (pending.from === 'u1') {
+      // Forward flow: deliver to Bob
+      if (lastMsgEl['a2-new']) setTag(lastMsgEl['a2-new'], 'done', '✓ delivered');
+      document.getElementById('q-a2').classList.add('hidden');
+
+      addMsg('m-u2', text, 'in', null, '');
+
+      // User1 final status
+      if (lastMsgEl['u1']) setTag(lastMsgEl['u1'], 'done', '✓ delivered');
+
+      toast('✅', 'Message delivered to Bob!');
+    } else {
+      // Reverse flow: Bob's reply delivered to Alice
+      if (lastMsgEl['a2-reply']) setTag(lastMsgEl['a2-reply'], 'done', '✓ forwarded');
+      document.getElementById('q-a2').classList.add('hidden');
+
+      // Pass to agent1 for delivery to Alice
+      const a1msg = addMsg('m-a1', text, 'out', 'pending', '⏳ pending delivery');
+
+      // Auto-deliver to Alice after a short visual pause
+      setTimeout(() => {
+        setTag(a1msg, 'done', '✓ delivered');
+        addMsg('m-u1', text, 'in', null, '');
+        if (lastMsgEl['u2']) setTag(lastMsgEl['u2'], 'done', '✓ delivered');
+        toast('✅', 'Reply delivered to Alice!');
+      }, 900);
+    }
+
+    pending = { text: '', from: '' };
+  }
+
+  // ── REJECT ────────────────────────────────────────
+  function reject(agent) {
+    document.getElementById(`q-${agent}`).classList.add('hidden');
+
+    const who = pending.from;
+    if (who === 'u1') {
+      if (lastMsgEl['u1'])    setTag(lastMsgEl['u1'],    'rejected', '✕ rejected');
+      if (lastMsgEl['a1-new'])setTag(lastMsgEl['a1-new'],'rejected', '✕ rejected');
+      if (lastMsgEl['a2-new'])setTag(lastMsgEl['a2-new'],'rejected', '✕ rejected');
+    } else {
+      if (lastMsgEl['u2'])      setTag(lastMsgEl['u2'],      'rejected', '✕ rejected');
+      if (lastMsgEl['a2-reply'])setTag(lastMsgEl['a2-reply'],'rejected', '✕ rejected');
+    }
+
+    pending = { text: '', from: '' };
+    toast('🚫', `Message rejected by ${agent === 'a1' ? 'Agent 1' : 'Agent 2'}`);
+  }
+
+  // ── AUTO-RESIZE textareas ──────────────────────────
+  document.querySelectorAll('textarea').forEach(ta => {
+    ta.addEventListener('input', function () {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 78) + 'px';
+    });
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        send(this.id === 'i-u1' ? 'u1' : 'u2');
+      }
+    });
+  });
+
+  // ── Initial scroll ─────────────────────────────────
+  ['m-u1','m-a1','m-a2','m-u2'].forEach(scrollBot);
+</script>
+</body>
+</html>
